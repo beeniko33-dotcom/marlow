@@ -18,7 +18,7 @@ function Rail() {
             <Link to={`/u/${person.handle}`}><Avatar person={person} /></Link>
             <div className="info">
               <Link to={`/u/${person.handle}`}><strong>{person.name}</strong></Link>
-              <span className="tiny muted">{person.role}</span>
+              <span className={'tiny muted'}>{person.role}</span>
             </div>
             <FollowButton id={person.id} />
           </div>
@@ -50,8 +50,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <nav aria-label="Primary">
           <Link to="/" className={item(home)}><Home size={20} /> Home</Link>
           <Link to="/explore" className={item(explore)}><Compass size={20} /> Explore</Link>
-          <Link to="/messages" className={item(messages)}><Mail size={20} /> Messages{unreadMail > 0 ? <span className="badge">{unreadMail}</span> : null}</Link>
-          <Link to="/alerts" className={item(alerts)}><Bell size={20} /> Alerts{unreadAlerts > 0 ? <span className="badge">{unreadAlerts}</span> : null}</Link>
+          <Link to="/messages" className={item(messages)}><Mail size={20} /> Messages{unreadMail > 0 ? <span className={'badge'}>{unreadMail}</span> : null}</Link>
+          <Link to="/alerts" className={item(alerts)}><Bell size={20} /> Alerts{unreadAlerts > 0 ? <span className={'badge'}>{unreadAlerts}</span> : null}</Link>
           <Link to="/saved" className={item(saved)}><Bookmark size={20} /> Saved</Link>
         </nav>
         <Link to="/" className="btn btn-primary" style={{ marginTop: 12 }}><Feather size={16} /> Write a note</Link>
@@ -59,7 +59,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Avatar person={me} size="sm" />
           <span style={{ minWidth: 0 }}>
             <strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>{me.name}</strong>
-            <span className="tiny muted">@{me.handle}</span>
+            <span className={'tiny muted'}>@{me.handle}</span>
           </span>
         </Link>
       </aside>
