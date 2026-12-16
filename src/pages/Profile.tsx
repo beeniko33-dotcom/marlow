@@ -47,7 +47,7 @@ export function ProfilePage() {
         <h1>{person.name}</h1>
         <p className="muted" style={{ margin: 0 }}>@{person.handle}</p>
         <p style={{ marginTop: 12 }}>{person.bio}</p>
-        <p className="tiny muted">{person.role} · {person.city}</p>
+        <p className={'tiny muted'}>{person.role} · {person.city}</p>
         <div className="stats">
           <div><strong>{authored.length}</strong><span>Notes</span></div>
           <div><strong>{person.followerIds.length}</strong><span>Followers</span></div>
