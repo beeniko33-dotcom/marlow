@@ -301,6 +301,10 @@ for each row execute function private.marlow_notify_social_event();
 drop trigger if exists marlow_follow_notification on public.follows;
 create trigger marlow_follow_notification after insert on public.follows
 for each row execute function private.marlow_notify_social_event();
+drop trigger if exists marlow_follow_accepted_notification on public.follows;
+create trigger marlow_follow_accepted_notification after update of status on public.follows
+for each row when (old.status is distinct from new.status and new.status = 'accepted')
+execute function private.marlow_notify_social_event();
 
 alter table public.profiles enable row level security;
 alter table public.follows enable row level security;
@@ -462,10 +466,15 @@ for select to authenticated using (reporter_id = (select auth.uid()));
 
 grant usage on schema public to authenticated;
 grant select, update on public.profiles to authenticated;
-grant select, insert, update, delete on public.follows, public.posts, public.post_likes,
+grant select, insert, delete on public.follows to authenticated;
+grant update (status) on public.follows to authenticated;
+grant select, insert, delete on public.posts, public.post_likes,
   public.comments, public.saved_posts, public.reposts, public.conversations,
   public.conversation_members, public.messages, public.blocks to authenticated;
-grant select, update on public.notifications to authenticated;
+grant update (body, media_path, visibility) on public.posts to authenticated;
+grant update (title) on public.conversations to authenticated;
+grant select on public.notifications to authenticated;
+grant update (read_at) on public.notifications to authenticated;
 grant select, insert on public.reports to authenticated;
 
 -- No anon access and no service-role key in browser code. Media storage is deliberately
