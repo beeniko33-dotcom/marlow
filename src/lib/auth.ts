@@ -19,7 +19,7 @@ export const useAuth = create<AuthState>((set) => ({
   loading: true,
   recovery: false,
   error: "",
-  setSession: (session) => set({ session, user: session?.user ?? null, loading: false }),
+  setSession: (session) => set({ session, user: session?.user ?? null, loading: false, error: "" }),
   setRecovery: (recovery) => set({ recovery }),
   setError: (error) => set({ error }),
 }));
