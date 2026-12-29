@@ -4,7 +4,8 @@ import { signIn, signUp, requestPasswordRecovery, updateRecoveredPassword, useAu
 type Mode = "signin" | "signup" | "forgot" | "recovery";
 
 export function AuthPage() {
-  const recovery = useAuth((s) => s.recovery);\n  const configurationError = useAuth((s) => s.error);
+  const recovery = useAuth((s) => s.recovery);
+  const configurationError = useAuth((s) => s.error);
   const [mode, setMode] = useState<Mode>(recovery ? "recovery" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
