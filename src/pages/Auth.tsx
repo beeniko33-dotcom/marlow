@@ -45,7 +45,8 @@ export function AuthPage() {
     <main className="auth-screen">
       <section className="auth-card">
         <div className="brand auth-brand">Marlow</div>
-        <p className="tiny muted" style={{ letterSpacing: ".16em", textTransform: "uppercase" }}>A quiet room for short things worth keeping</p>\n        {configurationError ? <p role="alert" className="auth-error">{configurationError}</p> : null}
+        <p className="tiny muted" style={{ letterSpacing: ".16em", textTransform: "uppercase" }}>A quiet room for short things worth keeping</p>
+        {configurationError ? <p role="alert" className="auth-error">{configurationError}</p> : null}
         <h1 className="serif">{activeMode === "signup" ? "Make a little room." : activeMode === "forgot" ? "Find your way back." : activeMode === "recovery" ? "Choose a new password." : "Welcome back."}</h1>
         <p className="muted">{activeMode === "signup" ? "Create your own identity and join the room." : activeMode === "forgot" ? "We'll send a secure recovery link if the account exists." : activeMode === "recovery" ? "Set a new password for your Marlow account." : "Sign in to your own Marlow account."}</p>
         <form onSubmit={submit} className="auth-form">
