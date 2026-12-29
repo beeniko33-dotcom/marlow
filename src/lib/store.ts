@@ -6,7 +6,7 @@ export type Person = { id:string; name:string; handle:string; bio:string; role:s
 export type Plate = { kicker:string; line:string; place:string; tone:Tone };
 export type Comment = { id:string; authorId:string; text:string; createdAt:number };
 export type Note = { id:string; authorId:string; text:string; createdAt:number; image?:string; plate?:Plate; likedBy:string[]; repostedBy:string[]; savedBy:string[]; comments:Comment[] };
-export type AlertKind = "like"|"reply"|"follow"|"follow_request"|"repost"|"message";
+export type AlertKind = "like"|"reply"|"comment"|"follow"|"follow_request"|"repost"|"message";
 export type RoomAlert = { id:string; actorId:string; kind:AlertKind; noteId?:string; createdAt:number; read:boolean };
 export type DirectMessage = { id:string; fromId:string; text:string; createdAt:number };
 export type Thread = { id:string; withId:string; unread:number; messages:DirectMessage[] };
@@ -22,7 +22,7 @@ type SocialState = {
 export function initials(name:string){return name.trim().split(/\s+/).slice(0,2).map(p=>p[0]?.toUpperCase()??"").join("")||"M"}
 export function cleanHandle(value:string){return value.toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,20)}
 export function shortTime(ts:number,now=Date.now()){const m=Math.floor(Math.max(0,now-ts)/60000);if(m<1)return"now";if(m<60)return `${m}m`;const h=Math.floor(m/60);if(h<24)return `${h}h`;const d=Math.floor(h/24);if(d<7)return `${d}d`;return new Date(ts).toLocaleDateString(undefined,{month:"short",day:"numeric"})}
-export function alertSentence(kind:AlertKind,name:string){switch(kind){case"like":return `${name} liked your note`;case"reply":return `${name} replied to your note`;case"follow":return `${name} followed you`;case"follow_request":return `${name} requested to follow you`;case"repost":return `${name} reposted your note`;case"message":return `${name} sent you a message`}}
+export function alertSentence(kind:AlertKind,name:string){switch(kind){case"like":return `${name} liked your note`;case"reply":case"comment":return `${name} replied to your note`;case"follow":return `${name} followed you`;case"follow_request":return `${name} requested to follow you`;case"repost":return `${name} reposted your note`;case"message":return `${name} sent you a message`}}
 export function personById(people:Person[],id:string){return people.find(p=>p.id===id)}
 const throwIf=(error:{message:string}|null)=>{if(error){useSocial.setState({error:error.message});throw new Error(error.message)}};
 function mapPerson(row:any,edges:any[]):Person{const name=row.display_name||"Marlow member";const tone=["ink","copper","paper"][String(row.user_id).charCodeAt(0)%3] as Tone;return{id:row.user_id,name,handle:row.handle,bio:row.bio??"",role:"",city:row.location??"",monogram:initials(name),tone,visibility:row.visibility==="private"?"private":"public",followerIds:edges.filter(e=>e.following_id===row.user_id&&e.status==="accepted").map(e=>e.follower_id),followingIds:edges.filter(e=>e.follower_id===row.user_id&&e.status==="accepted").map(e=>e.following_id),pendingFollowingIds:edges.filter(e=>e.follower_id===row.user_id&&e.status==="pending").map(e=>e.following_id),pendingFollowerIds:edges.filter(e=>e.following_id===row.user_id&&e.status==="pending").map(e=>e.follower_id)}}
