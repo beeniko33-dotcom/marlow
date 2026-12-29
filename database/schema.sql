@@ -133,6 +133,22 @@ create index if not exists comments_post_created_idx on public.comments(post_id,
 create index if not exists messages_conversation_created_idx on public.messages(conversation_id, created_at);
 create index if not exists notifications_recipient_created_idx on public.notifications(recipient_id, created_at desc);
 create index if not exists reports_status_created_idx on public.reports(status, created_at);
+-- Cover the remaining foreign-key lookups identified by the live Performance Advisor.
+-- Existing primary/composite indexes already cover the other foreign-key columns.
+create index if not exists blocks_blocked_id_idx on public.blocks(blocked_id);
+create index if not exists comments_author_id_idx on public.comments(author_id);
+create index if not exists conversation_members_user_id_idx on public.conversation_members(user_id);
+create index if not exists conversations_created_by_idx on public.conversations(created_by);
+create index if not exists messages_sender_id_idx on public.messages(sender_id);
+create index if not exists notifications_actor_id_idx on public.notifications(actor_id);
+create index if not exists notifications_post_id_idx on public.notifications(post_id);
+create index if not exists reports_comment_id_idx on public.reports(comment_id);
+create index if not exists reports_post_id_idx on public.reports(post_id);
+create index if not exists reports_reporter_id_idx on public.reports(reporter_id);
+create index if not exists reports_target_user_id_idx on public.reports(target_user_id);
+create index if not exists reposts_user_id_idx on public.reposts(user_id);
+create index if not exists saved_posts_user_id_idx on public.saved_posts(user_id);
+create index if not exists post_likes_user_id_idx on public.post_likes(user_id);
 
 -- Private authorization helpers. They derive the caller from auth.uid(); callers cannot
 -- impersonate another user by supplying a user ID for the viewer.
