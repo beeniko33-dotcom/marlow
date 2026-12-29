@@ -32,21 +32,26 @@ export async function initializeAuth() {
     return () => undefined;
   }
 
-  const { data, error } = await supabase.auth.getSession();
-  if (error) useAuth.setState({ loading: false, error: error.message });
-  else useAuth.getState().setSession(data.session);
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) useAuth.setState({ loading: false, error: error.message });
+    else useAuth.getState().setSession(data.session);
 
-  authSubscription?.unsubscribe();
-  const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-    useAuth.getState().setSession(session);
-    if (event === "PASSWORD_RECOVERY") useAuth.getState().setRecovery(true);
-    if (event === "SIGNED_OUT") useAuth.getState().setRecovery(false);
-  });
-  authSubscription = listener.subscription;
-  return () => {
-    listener.subscription.unsubscribe();
-    if (authSubscription === listener.subscription) authSubscription = null;
-  };
+    authSubscription?.unsubscribe();
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      useAuth.getState().setSession(session);
+      if (event === "PASSWORD_RECOVERY") useAuth.getState().setRecovery(true);
+      if (event === "SIGNED_OUT") useAuth.getState().setRecovery(false);
+    });
+    authSubscription = listener.subscription;
+    return () => {
+      listener.subscription.unsubscribe();
+      if (authSubscription === listener.subscription) authSubscription = null;
+    };
+  } catch (cause) {
+    useAuth.setState({ loading: false, error: cause instanceof Error ? cause.message : "Unable to restore your Marlow session." });
+    return () => undefined;
+  }
 }
 
 export async function signUp(email: string, password: string, displayName: string) {
