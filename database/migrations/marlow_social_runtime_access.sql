@@ -27,6 +27,14 @@ using (private.marlow_is_conversation_member(conversation_id));
 
 grant update (last_read_at) on public.conversation_members to authenticated;
 
+drop policy if exists "Marlow members update own read cursor" on public.conversation_members;
+create policy "Marlow members update own read cursor"
+on public.conversation_members
+for update to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+
 -- Tighten follow state transitions and make both relationship endpoints immutable.
 create or replace function private.marlow_guard_follow_update()
 returns trigger
