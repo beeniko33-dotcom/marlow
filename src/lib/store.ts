@@ -1,170 +1,72 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { supabase } from "./supabase";
 
 export type Tone = "ink" | "copper" | "paper";
-export type Person = {
-  id: string; name: string; handle: string; bio: string; role: string; city: string;
-  monogram: string; tone: Tone; followerIds: string[]; followingIds: string[];
-};
-export type Plate = { kicker: string; line: string; place: string; tone: Tone };
-export type Comment = { id: string; authorId: string; text: string; createdAt: number };
-export type Note = {
-  id: string; authorId: string; text: string; createdAt: number; image?: string; plate?: Plate;
-  likedBy: string[]; repostedBy: string[]; savedBy: string[]; comments: Comment[];
-};
-export type AlertKind = "like" | "reply" | "follow" | "repost";
-export type RoomAlert = { id: string; actorId: string; kind: AlertKind; noteId?: string; createdAt: number; read: boolean };
-export type DirectMessage = { id: string; fromId: string; text: string; createdAt: number };
-export type Thread = { id: string; withId: string; unread: number; messages: DirectMessage[] };
-type ProfilePatch = { name: string; handle: string; bio: string; city: string; role: string };
+export type Person = { id:string; name:string; handle:string; bio:string; role:string; city:string; monogram:string; tone:Tone; followerIds:string[]; followingIds:string[]; visibility:"public"|"private" };
+export type Plate = { kicker:string; line:string; place:string; tone:Tone };
+export type Comment = { id:string; authorId:string; text:string; createdAt:number };
+export type Note = { id:string; authorId:string; text:string; createdAt:number; image?:string; plate?:Plate; likedBy:string[]; repostedBy:string[]; savedBy:string[]; comments:Comment[] };
+export type AlertKind = "like"|"reply"|"follow"|"follow_request"|"repost"|"message";
+export type RoomAlert = { id:string; actorId:string; kind:AlertKind; noteId?:string; createdAt:number; read:boolean };
+export type DirectMessage = { id:string; fromId:string; text:string; createdAt:number };
+export type Thread = { id:string; withId:string; unread:number; messages:DirectMessage[] };
+type ProfilePatch = { name:string; handle:string; bio:string; city:string; role:string };
 type SocialState = {
-  people: Person[]; notes: Note[]; alerts: RoomAlert[]; threads: Thread[];
-  publish: (text: string, image?: string) => void;
-  toggleLike: (noteId: string) => void; toggleRepost: (noteId: string) => void;
-  toggleSave: (noteId: string) => void; addComment: (noteId: string, text: string) => void;
-  removeNote: (noteId: string) => void; toggleFollow: (id: string) => void;
-  updateMe: (patch: ProfilePatch) => { ok: boolean; handle: string };
-  markAlertsRead: () => void; sendDirect: (withId: string, text: string) => void;
-  markThreadRead: (withId: string) => void; reset: () => void;
+  userId:string|null; ready:boolean; loading:boolean; error:string; people:Person[]; notes:Note[]; alerts:RoomAlert[]; threads:Thread[];
+  load:(userId:string)=>Promise<void>; publish:(text:string,image?:string)=>Promise<void>;
+  toggleLike:(id:string)=>Promise<void>; toggleRepost:(id:string)=>Promise<void>; toggleSave:(id:string)=>Promise<void>;
+  addComment:(id:string,text:string)=>Promise<void>; removeNote:(id:string)=>Promise<void>; toggleFollow:(id:string)=>Promise<void>;
+  updateMe:(patch:ProfilePatch)=>Promise<{ok:boolean;handle:string}>; markAlertsRead:()=>Promise<void>;
+  sendDirect:(withId:string,text:string)=>Promise<void>; markThreadRead:(id:string)=>Promise<void>; clear:()=>void;
 };
-
-const at = (iso: string) => new Date(iso).getTime();
-const edges: [string, string][] = [
-  ["me","amina"],["me","jules"],["me","hana"],["amina","idris"],["amina","hana"],["amina","mateo"],
-  ["jules","amina"],["jules","sable"],["jules","noor"],["mateo","jules"],["mateo","idris"],
-  ["idris","amina"],["noor","hana"],["noor","sable"],["hana","noor"],["sable","jules"],
-];
-const basePeople: Omit<Person,"followerIds"|"followingIds">[] = [
-  {id:"me",name:"Alex Hart",handle:"alex",bio:"Collecting quiet sentences. Lagos days, paper evenings.",role:"Editor",city:"Lagos",monogram:"AH",tone:"ink"},
-  {id:"amina",name:"Amina Okonkwo",handle:"amina",bio:"Clay, fire, and the patience between them.",role:"Ceramicist",city:"Lagos",monogram:"AO",tone:"copper"},
-  {id:"jules",name:"Jules Pembroke",handle:"jules",bio:"Writes late. Arrives later. Keeps the draft.",role:"Essayist",city:"Lisbon",monogram:"JP",tone:"paper"},
-  {id:"mateo",name:"Mateo Ruiz",handle:"mateo",bio:"Night markets and the steam above them.",role:"Photographer",city:"Mexico City",monogram:"MR",tone:"ink"},
-  {id:"idris",name:"Idris Bello",handle:"idris",bio:"Tomatoes first. Everything else is garnish.",role:"Cook",city:"Accra",monogram:"IB",tone:"copper"},
-  {id:"noor",name:"Noor El-Sayed",handle:"noor",bio:"Courtyards, olive trees, long shadows.",role:"Architect",city:"Cairo",monogram:"NE",tone:"paper"},
-  {id:"hana",name:"Hana Sato",handle:"hana",bio:"Rain on stone. Studio doors half open.",role:"Designer",city:"Kyoto",monogram:"HS",tone:"ink"},
-  {id:"sable",name:"Sable Quinn",handle:"sable",bio:"Margins, footnotes, and the line between.",role:"Publisher",city:"Brooklyn",monogram:"SQ",tone:"copper"},
-];
-function buildPeople(): Person[] {
-  const people = basePeople.map((p) => ({ ...p, followerIds: [] as string[], followingIds: [] as string[] }));
-  const byId = Object.fromEntries(people.map((p) => [p.id, p]));
-  for (const [a, b] of edges) { byId[a]?.followingIds.push(b); byId[b]?.followerIds.push(a); }
-  return people;
+export function initials(name:string){return name.trim().split(/\\s+/).slice(0,2).map(p=>p[0]?.toUpperCase()??"").join("")||"M"}
+export function cleanHandle(value:string){return value.toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,20)}
+export function shortTime(ts:number,now=Date.now()){const m=Math.floor(Math.max(0,now-ts)/60000);if(m<1)return"now";if(m<60)return `${m}m`;const h=Math.floor(m/60);if(h<24)return `${h}h`;const d=Math.floor(h/24);if(d<7)return `${d}d`;return new Date(ts).toLocaleDateString(undefined,{month:"short",day:"numeric"})}
+export function alertSentence(kind:AlertKind,name:string){switch(kind){case"like":return `${name} liked your note`;case"reply":return `${name} replied to your note`;case"follow":return `${name} followed you`;case"follow_request":return `${name} requested to follow you`;case"repost":return `${name} reposted your note`;case"message":return `${name} sent you a message`}}
+export function personById(people:Person[],id:string){return people.find(p=>p.id===id)}
+const throwIf=(error:{message:string}|null)=>{if(error)throw new Error(error.message)};
+function mapPerson(row:any,edges:any[]):Person{const name=row.display_name||"Marlow member";const tone=["ink","copper","paper"][String(row.user_id).charCodeAt(0)%3] as Tone;return{id:row.user_id,name,handle:row.handle,bio:row.bio??"",role:"",city:row.location??"",monogram:initials(name),tone,visibility:row.visibility==="private"?"private":"public",followerIds:edges.filter(e=>e.following_id===row.user_id&&e.status==="accepted").map(e=>e.follower_id),followingIds:edges.filter(e=>e.follower_id===row.user_id&&e.status==="accepted").map(e=>e.following_id)}}
+function mapNote(row:any,likes:any[],comments:any[],saves:any[],reposts:any[],image?:string):Note{return{id:row.id,authorId:row.author_id,text:row.body??"",createdAt:Date.parse(row.created_at),image,likedBy:likes.filter(x=>x.post_id===row.id).map(x=>x.user_id),repostedBy:reposts.filter(x=>x.post_id===row.id).map(x=>x.user_id),savedBy:saves.filter(x=>x.post_id===row.id).map(x=>x.user_id),comments:comments.filter(x=>x.post_id===row.id).map(x=>({id:x.id,authorId:x.author_id,text:x.body,createdAt:Date.parse(x.created_at)}))}}
+async function signedMedia(path:string|null){if(!path)return undefined;const {data,error}=await supabase.storage.from("marlow-media").createSignedUrl(path,3600);return error?undefined:data.signedUrl}
+async function fetchSocial(userId:string){
+ const [p,f,n,l,c,s,r,a,m]=await Promise.all([
+  supabase.from("profiles").select("user_id,handle,display_name,bio,location,visibility"),
+  supabase.from("follows").select("follower_id,following_id,status").or(`follower_id.eq.${userId},following_id.eq.${userId}`),
+  supabase.from("posts").select("id,author_id,body,media_path,visibility,created_at").order("created_at",{ascending:false}).limit(100),
+  supabase.from("post_likes").select("post_id,user_id"),
+  supabase.from("comments").select("id,post_id,author_id,body,created_at").order("created_at"),
+  supabase.from("saved_posts").select("post_id,user_id").eq("user_id",userId),
+  supabase.from("reposts").select("post_id,user_id"),
+  supabase.from("notifications").select("id,actor_id,kind,post_id,created_at,read_at").order("created_at",{ascending:false}).limit(100),
+  supabase.from("conversation_members").select("conversation_id,last_read_at").eq("user_id",userId)
+ ]);
+ for(const x of [p,f,n,l,c,s,r,a,m])throwIf(x.error);
+ const profiles=p.data??[], edges=f.data??[], posts=n.data??[], likes=l.data??[], comments=c.data??[], saves=s.data??[], reposts=r.data??[];
+ const people=profiles.map(row=>mapPerson(row,edges));
+ if(!people.some(person=>person.id===userId))throw new Error("Your Marlow profile is not ready yet. Refresh in a moment.");
+ const urls=await Promise.all(posts.map(row=>signedMedia(row.media_path)));
+ const notes=posts.map((row,i)=>mapNote(row,likes,comments,saves,reposts,urls[i]));
+ const alerts:RoomAlert[]=(a.data??[]).map(row=>({id:row.id,actorId:row.actor_id,kind:row.kind as AlertKind,noteId:row.post_id??undefined,createdAt:Date.parse(row.created_at),read:Boolean(row.read_at)}));
+ const memberships=m.data??[], ids=memberships.map(x=>x.conversation_id);let threads:Thread[]=[];
+ if(ids.length){const [members,messages]=await Promise.all([supabase.from("conversation_members").select("conversation_id,user_id,last_read_at").in("conversation_id",ids),supabase.from("messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id",ids).order("created_at")]);throwIf(members.error);throwIf(messages.error);
+  threads=ids.flatMap(id=>{const own=memberships.find(x=>x.conversation_id===id),other=(members.data??[]).find(x=>x.conversation_id===id&&x.user_id!==userId);if(!other)return[];const rows=(messages.data??[]).filter(x=>x.conversation_id===id);const read=own?.last_read_at?Date.parse(own.last_read_at):0;return[{id,withId:other.user_id,unread:rows.filter(x=>x.sender_id!==userId&&Date.parse(x.created_at)>read).length,messages:rows.map(x=>({id:x.id,fromId:x.sender_id,text:x.body,createdAt:Date.parse(x.created_at)}))}]})
+ }
+ return{people,notes,alerts,threads}
 }
-const seedNotes: Note[] = [
-  {id:"n-kiln",authorId:"amina",text:"Second firing held. One hairline crack from the rim to the foot — it looks intentional now, which is the best kind of accident.",createdAt:at("2026-12-15T06:10:00.000Z"),plate:{kicker:"Studio note",line:"The crack became the composition.",place:"Yaba kiln",tone:"copper"},likedBy:["me","idris","hana"],repostedBy:[],savedBy:["me"],comments:[{id:"c1",authorId:"idris",text:"Bring one to the table next week.",createdAt:at("2026-12-15T07:00:00.000Z")}]},
-  {id:"n-cafe",authorId:"jules",text:"A sentence that arrives late is still a sentence. Stop apologizing for the draft and let it sit.",createdAt:at("2026-12-15T05:20:00.000Z"),plate:{kicker:"Field note",line:"Arrive late. Keep the line.",place:"Cais do Sodré",tone:"paper"},likedBy:["me","sable","noor"],repostedBy:["me"],savedBy:[],comments:[]},
-  {id:"n-market",authorId:"mateo",text:"Lantern light on wet wood. Nobody was posing. That is the whole job.",createdAt:at("2026-12-14T22:40:00.000Z"),plate:{kicker:"Night roll",line:"Steam above the stalls.",place:"Mercado de la Merced",tone:"ink"},likedBy:["amina","jules"],repostedBy:[],savedBy:["me"],comments:[]},
-  {id:"n-tray",authorId:"idris",text:"Heirloom tomatoes, salt, basil, nothing clever. If the fruit is right, the plate is already finished.",createdAt:at("2026-12-14T18:05:00.000Z"),plate:{kicker:"Kitchen",line:"Do less. Taste more.",place:"Osu garden",tone:"copper"},likedBy:["me","amina"],repostedBy:["amina"],savedBy:[],comments:[]},
-  {id:"n-court",authorId:"noor",text:"One olive tree in a plaster court is enough architecture for an afternoon.",createdAt:at("2026-12-14T12:30:00.000Z"),plate:{kicker:"Site visit",line:"Shadow as structure.",place:"Zamalek",tone:"paper"},likedBy:["hana","sable"],repostedBy:[],savedBy:[],comments:[]},
-  {id:"n-walk",authorId:"hana",text:"Rain on the path behind the studio. Left the door open a hand-width. The room smelled like paper and wet stone.",createdAt:at("2026-12-13T16:15:00.000Z"),plate:{kicker:"Kyoto",line:"Leave the door a little open.",place:"Studio walk",tone:"ink"},likedBy:["me","noor","jules"],repostedBy:[],savedBy:["me"],comments:[]},
-  {id:"n-open",authorId:"me",text:"Opening this room for short notes that are worth keeping. No noise, no scoreboard.",createdAt:at("2026-12-13T10:00:00.000Z"),likedBy:["amina","jules","mateo"],repostedBy:["mateo"],savedBy:[],comments:[{id:"c2",authorId:"jules",text:"Finally somewhere quiet.",createdAt:at("2026-12-13T18:10:00.000Z")}]},
-];
-const seedAlerts: RoomAlert[] = [
-  {id:"a1",actorId:"amina",kind:"like",noteId:"n-open",createdAt:at("2026-12-15T06:30:00.000Z"),read:false},
-  {id:"a2",actorId:"jules",kind:"reply",noteId:"n-open",createdAt:at("2026-12-13T18:10:00.000Z"),read:false},
-  {id:"a3",actorId:"idris",kind:"follow",createdAt:at("2026-12-14T19:00:00.000Z"),read:false},
-  {id:"a4",actorId:"mateo",kind:"repost",noteId:"n-open",createdAt:at("2026-12-14T11:00:00.000Z"),read:true},
-];
-const seedThreads: Thread[] = [
-  {id:"t-amina",withId:"amina",unread:1,messages:[{id:"m1",fromId:"amina",text:"The crack held through a second firing. If you are ever in Lagos, the studio door is the blue one.",createdAt:at("2026-12-15T05:40:00.000Z")}]},
-  {id:"t-jules",withId:"jules",unread:0,messages:[{id:"m2",fromId:"jules",text:"I tried the late sentence in a draft. It sat down. Then it apologized anyway.",createdAt:at("2026-12-15T04:10:00.000Z")},{id:"m3",fromId:"me",text:"Leave the apology out. It was doing all the talking.",createdAt:at("2026-12-15T04:22:00.000Z")}]},
-];
-function fresh() {
-  return { people: buildPeople(), notes: structuredClone(seedNotes), alerts: structuredClone(seedAlerts), threads: structuredClone(seedThreads) };
-}
-function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
-export function initials(name: string) {
-  const parts = name.trim().split(/\s+/).slice(0, 2);
-  return parts.map((p) => p[0]?.toUpperCase() ?? "").join("") || "Y";
-}
-export function cleanHandle(value: string) { return value.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 16); }
-function toggleId(list: string[], id: string, on: boolean) {
-  if (on) return list.filter((item) => item !== id);
-  return list.includes(id) ? list : [...list, id];
-}
-export function shortTime(ts: number, now = Date.now()) {
-  const minutes = Math.floor(Math.max(0, now - ts) / 60000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d`;
-  return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-export function alertSentence(kind: AlertKind, name: string) {
-  switch (kind) {
-    case "like": return `${name} liked your note`;
-    case "reply": return `${name} replied to your note`;
-    case "follow": return `${name} followed you`;
-    case "repost": return `${name} reposted your note`;
-  }
-}
-export const useSocial = create<SocialState>()(
-  persist(
-    (set, get) => ({
-      ...fresh(),
-      publish: (text, image) => {
-        const body = text.trim().slice(0, 480);
-        const photo = image?.startsWith("data:image/") ? image : undefined;
-        if (!body && !photo) return;
-        set((state) => ({ notes: [{ id: uid(), authorId: "me", text: body, createdAt: Date.now(), image: photo, likedBy: [], repostedBy: [], savedBy: [], comments: [] }, ...state.notes] }));
-      },
-      toggleLike: (noteId) => set((state) => ({ notes: state.notes.map((note) => note.id === noteId ? { ...note, likedBy: toggleId(note.likedBy, "me", note.likedBy.includes("me")) } : note) })),
-      toggleRepost: (noteId) => set((state) => ({ notes: state.notes.map((note) => note.id === noteId ? { ...note, repostedBy: toggleId(note.repostedBy, "me", note.repostedBy.includes("me")) } : note) })),
-      toggleSave: (noteId) => set((state) => ({ notes: state.notes.map((note) => note.id === noteId ? { ...note, savedBy: toggleId(note.savedBy, "me", note.savedBy.includes("me")) } : note) })),
-      addComment: (noteId, text) => {
-        const body = text.trim().slice(0, 240);
-        if (!body) return;
-        const comment: Comment = { id: uid(), authorId: "me", text: body, createdAt: Date.now() };
-        set((state) => ({ notes: state.notes.map((note) => note.id === noteId ? { ...note, comments: [...note.comments, comment] } : note) }));
-      },
-      removeNote: (noteId) => set((state) => ({ notes: state.notes.filter((note) => !(note.id === noteId && note.authorId === "me")) })),
-      toggleFollow: (id) => set((state) => {
-        if (id === "me") return state;
-        const me = state.people.find((person) => person.id === "me");
-        if (!me) return state;
-        const on = me.followingIds.includes(id);
-        return { people: state.people.map((person) => {
-          if (person.id === "me") return { ...person, followingIds: toggleId(person.followingIds, id, on) };
-          if (person.id === id) return { ...person, followerIds: toggleId(person.followerIds, "me", on) };
-          return person;
-        }) };
-      }),
-      updateMe: (patch) => {
-        const handle = cleanHandle(patch.handle);
-        const taken = get().people.some((person) => person.id !== "me" && person.handle === handle);
-        if (!handle || taken) { const current = get().people.find((person) => person.id === "me"); return { ok: false, handle: current?.handle ?? "alex" }; }
-        const name = patch.name.trim().slice(0, 40);
-        set((state) => ({ people: state.people.map((person) => person.id === "me" ? { ...person, name: name || person.name, handle, bio: patch.bio.trim().slice(0, 160), city: patch.city.trim().slice(0, 32), role: patch.role.trim().slice(0, 40), monogram: initials(name || person.name) } : person) }));
-        return { ok: true, handle };
-      },
-      markAlertsRead: () => set((state) => ({ alerts: state.alerts.map((alert) => (alert.read ? alert : { ...alert, read: true })) })),
-      sendDirect: (withId, text) => {
-        const body = text.trim().slice(0, 480);
-        if (!body || withId === "me") return;
-        const message: DirectMessage = { id: uid(), fromId: "me", text: body, createdAt: Date.now() };
-        set((state) => {
-          const existing = state.threads.find((thread) => thread.withId === withId);
-          if (!existing) return { threads: [{ id: uid(), withId, unread: 0, messages: [message] }, ...state.threads] };
-          return { threads: state.threads.map((thread) => thread.withId === withId ? { ...thread, unread: 0, messages: [...thread.messages, message] } : thread) };
-        });
-      },
-      markThreadRead: (withId) => set((state) => ({ threads: state.threads.map((thread) => thread.withId === withId && thread.unread > 0 ? { ...thread, unread: 0 } : thread) })),
-      reset: () => set(fresh()),
-    }),
-    {
-      name: "marlow-v1", version: 1,
-      partialize: (state) => ({ people: state.people, notes: state.notes, alerts: state.alerts, threads: state.threads }),
-      merge: (persisted, current) => {
-        if (!persisted || typeof persisted !== "object") return current;
-        const saved = persisted as Partial<{ people: Person[]; notes: Note[]; alerts: RoomAlert[]; threads: Thread[] }>;
-        if (!Array.isArray(saved.people) || !saved.people.some((p) => p?.id === "me")) return current;
-        if (!Array.isArray(saved.notes) || !Array.isArray(saved.alerts)) return current;
-        return { ...current, people: saved.people, notes: saved.notes, alerts: saved.alerts, threads: Array.isArray(saved.threads) ? saved.threads : current.threads };
-      },
-    },
-  ),
-);
-export function useMe() { return useSocial((state) => state.people.find((p) => p.id === "me") ?? state.people[0]); }
-export function personById(people: Person[], id: string) { return people.find((p) => p.id === id); }
+export const useSocial=create<SocialState>((set,get)=>({
+ userId:null,ready:false,loading:false,error:"",people:[],notes:[],alerts:[],threads:[],
+ load:async userId=>{set({loading:true,error:""});try{set({...await fetchSocial(userId),userId,ready:true,loading:false,error:""})}catch(e){set({loading:false,error:e instanceof Error?e.message:"Unable to load Marlow."})}},
+ publish:async(text,image)=>{const uid=get().userId;if(!uid)return;const body=text.trim().slice(0,480);let media_path:string|null=null;if(image?.startsWith("data:image/")){const blob=await(await fetch(image)).blob();media_path=`${uid}/${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from("marlow-media").upload(media_path,blob,{contentType:"image/jpeg",upsert:false});throwIf(error)}if(!body&&!media_path)return;const {error}=await supabase.from("posts").insert({author_id:uid,body,media_path,visibility:"public"});throwIf(error);await get().load(uid)},
+ toggleLike:async id=>{const uid=get().userId;if(!uid)return;const on=get().notes.find(n=>n.id===id)?.likedBy.includes(uid)??false;const q=on?await supabase.from("post_likes").delete().eq("post_id",id).eq("user_id",uid):await supabase.from("post_likes").insert({post_id:id,user_id:uid});throwIf(q.error);await get().load(uid)},
+ toggleRepost:async id=>{const uid=get().userId;if(!uid)return;const on=get().notes.find(n=>n.id===id)?.repostedBy.includes(uid)??false;const q=on?await supabase.from("reposts").delete().eq("post_id",id).eq("user_id",uid):await supabase.from("reposts").insert({post_id:id,user_id:uid});throwIf(q.error);await get().load(uid)},
+ toggleSave:async id=>{const uid=get().userId;if(!uid)return;const on=get().notes.find(n=>n.id===id)?.savedBy.includes(uid)??false;const q=on?await supabase.from("saved_posts").delete().eq("post_id",id).eq("user_id",uid):await supabase.from("saved_posts").insert({post_id:id,user_id:uid});throwIf(q.error);await get().load(uid)},
+ addComment:async(id,text)=>{const uid=get().userId,body=text.trim().slice(0,240);if(!uid||!body)return;const {error}=await supabase.from("comments").insert({post_id:id,author_id:uid,body});throwIf(error);await get().load(uid)},
+ removeNote:async id=>{const uid=get().userId;if(!uid)return;const {error}=await supabase.from("posts").delete().eq("id",id).eq("author_id",uid);throwIf(error);await get().load(uid)},
+ toggleFollow:async id=>{const uid=get().userId;if(!uid||id===uid)return;const person=get().people.find(p=>p.id===id);if(!person)return;const {data,error:readError}=await supabase.from("follows").select("status").eq("follower_id",uid).eq("following_id",id).maybeSingle();throwIf(readError);if(data){const {error}=await supabase.from("follows").delete().eq("follower_id",uid).eq("following_id",id);throwIf(error)}else{const {error}=await supabase.from("follows").insert({follower_id:uid,following_id:id,status:person.visibility==="public"?"accepted":"pending"});throwIf(error)}await get().load(uid)},
+ updateMe:async patch=>{const uid=get().userId,handle=cleanHandle(patch.handle);if(!uid||!handle)return{ok:false,handle:""};const {error}=await supabase.from("profiles").update({handle,display_name:patch.name.trim().slice(0,60),bio:patch.bio.trim().slice(0,160),location:patch.city.trim().slice(0,80)}).eq("user_id",uid);if(error){set({error:error.message});return{ok:false,handle:get().people.find(p=>p.id===uid)?.handle??""}}await get().load(uid);return{ok:true,handle}},
+ markAlertsRead:async()=>{const uid=get().userId;if(!uid)return;const {error}=await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("recipient_id",uid).is("read_at",null);throwIf(error);await get().load(uid)},
+ sendDirect:async(withId,text)=>{const uid=get().userId,body=text.trim().slice(0,2000);if(!uid||!body||withId===uid)return;let conversationId=get().threads.find(t=>t.withId===withId)?.id;if(!conversationId){const {data,error}=await supabase.from("conversations").insert({created_by:uid,kind:"direct"}).select("id").single();throwIf(error);conversationId=data.id;const {error:memberError}=await supabase.from("conversation_members").insert([{conversation_id:conversationId,user_id:uid},{conversation_id:conversationId,user_id:withId}]);throwIf(memberError)}const {error}=await supabase.from("messages").insert({conversation_id:conversationId,sender_id:uid,body});throwIf(error);await get().load(uid)},
+ markThreadRead:async id=>{const uid=get().userId;if(!uid)return;const {error}=await supabase.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",id).eq("user_id",uid);throwIf(error);await get().load(uid)},
+ clear:()=>set({userId:null,ready:false,loading:false,error:"",people:[],notes:[],alerts:[],threads:[]})
+}));
+export function useMe(){const uid=useSocial(s=>s.userId);return useSocial(s=>s.people.find(p=>p.id===uid))}
