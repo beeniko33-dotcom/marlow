@@ -13,8 +13,8 @@ export function RelativeTime({ts}:{ts:number}) {
 }
 export function FollowButton({id}:{id:string}) {
  const me=useMe(); const toggle=useSocial(s=>s.toggleFollow);
- const on=Boolean(me?.followingIds.includes(id));
- return <button type="button" className={`btn ${on?"btn-ghost":"btn-ink"}`} onClick={()=>void toggle(id).catch(()=>undefined)}>{on?"Following":"Follow"}</button>;
+ const on=Boolean(me?.followingIds.includes(id)),requested=Boolean(me?.pendingFollowingIds.includes(id));
+ return <button type="button" className={`btn ${on||requested?"btn-ghost":"btn-ink"}`} aria-pressed={on||requested} onClick={()=>void toggle(id).catch(()=>undefined)}>{on?"Following":requested?"Requested":"Follow"}</button>;
 }
 function PlateCard({plate}:{plate:Plate}) {
  return <figure className={`plate tone-${plate.tone}`}><figcaption className="kicker">{plate.kicker}</figcaption><p className="line">{plate.line}</p><p className="tiny" style={{opacity:.8}}>{plate.place}</p></figure>;
