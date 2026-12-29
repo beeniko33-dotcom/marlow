@@ -52,6 +52,7 @@ begin
  end;
 
  update public.follows set status='accepted' where follower_id=a and following_id=b;
+ insert into public.follows(follower_id,following_id,status) values(b,a,'pending');
  insert into public.post_likes(post_id,user_id) values(public_post,b);
  insert into public.comments(post_id,author_id,body) values(public_post,b,'RLS comment test');
  insert into public.reposts(post_id,user_id) values(public_post,b);
@@ -63,6 +64,9 @@ begin
  if not found then raise exception 'FAIL: member read cursor update'; end if;
 
  perform set_config('request.jwt.claim.sub',a::text,true);
+ update public.follows set status='rejected' where follower_id=b and following_id=a;
+ select count(*) into row_count from public.follows where follower_id=b and following_id=a and status='rejected';
+ if row_count<>1 then raise exception 'FAIL: recipient cannot reject pending follow request'; end if;
  select count(*) into row_count from public.notifications where kind='like' and actor_id=b;
  if row_count<>1 then raise exception 'FAIL: like notification delivery'; end if;
  select count(*) into row_count from public.comments where post_id=public_post and author_id=b;
