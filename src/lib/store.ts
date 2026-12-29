@@ -19,12 +19,12 @@ type SocialState = {
   updateMe:(patch:ProfilePatch)=>Promise<{ok:boolean;handle:string}>; markAlertsRead:()=>Promise<void>;
   sendDirect:(withId:string,text:string)=>Promise<void>; markThreadRead:(id:string)=>Promise<void>; clear:()=>void;
 };
-export function initials(name:string){return name.trim().split(/\\s+/).slice(0,2).map(p=>p[0]?.toUpperCase()??"").join("")||"M"}
+export function initials(name:string){return name.trim().split(/\s+/).slice(0,2).map(p=>p[0]?.toUpperCase()??"").join("")||"M"}
 export function cleanHandle(value:string){return value.toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,20)}
 export function shortTime(ts:number,now=Date.now()){const m=Math.floor(Math.max(0,now-ts)/60000);if(m<1)return"now";if(m<60)return `${m}m`;const h=Math.floor(m/60);if(h<24)return `${h}h`;const d=Math.floor(h/24);if(d<7)return `${d}d`;return new Date(ts).toLocaleDateString(undefined,{month:"short",day:"numeric"})}
 export function alertSentence(kind:AlertKind,name:string){switch(kind){case"like":return `${name} liked your note`;case"reply":return `${name} replied to your note`;case"follow":return `${name} followed you`;case"follow_request":return `${name} requested to follow you`;case"repost":return `${name} reposted your note`;case"message":return `${name} sent you a message`}}
 export function personById(people:Person[],id:string){return people.find(p=>p.id===id)}
-const throwIf=(error:{message:string}|null)=>{if(error)throw new Error(error.message)};
+const throwIf=(error:{message:string}|null)=>{if(error){useSocial.setState({error:error.message});throw new Error(error.message)}};
 function mapPerson(row:any,edges:any[]):Person{const name=row.display_name||"Marlow member";const tone=["ink","copper","paper"][String(row.user_id).charCodeAt(0)%3] as Tone;return{id:row.user_id,name,handle:row.handle,bio:row.bio??"",role:"",city:row.location??"",monogram:initials(name),tone,visibility:row.visibility==="private"?"private":"public",followerIds:edges.filter(e=>e.following_id===row.user_id&&e.status==="accepted").map(e=>e.follower_id),followingIds:edges.filter(e=>e.follower_id===row.user_id&&e.status==="accepted").map(e=>e.following_id)}}
 function mapNote(row:any,likes:any[],comments:any[],saves:any[],reposts:any[],image?:string):Note{return{id:row.id,authorId:row.author_id,text:row.body??"",createdAt:Date.parse(row.created_at),image,likedBy:likes.filter(x=>x.post_id===row.id).map(x=>x.user_id),repostedBy:reposts.filter(x=>x.post_id===row.id).map(x=>x.user_id),savedBy:saves.filter(x=>x.post_id===row.id).map(x=>x.user_id),comments:comments.filter(x=>x.post_id===row.id).map(x=>({id:x.id,authorId:x.author_id,text:x.body,createdAt:Date.parse(x.created_at)}))}}
 async function signedMedia(path:string|null){if(!path)return undefined;const {data,error}=await supabase.storage.from("marlow-media").createSignedUrl(path,3600);return error?undefined:data.signedUrl}
