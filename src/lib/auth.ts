@@ -58,7 +58,10 @@ export async function signUp(email: string, password: string, displayName: strin
   const { data, error } = await supabase.auth.signUp({
     email: email.trim().toLowerCase(),
     password,
-    options: { data: { display_name: displayName.trim().slice(0, 60) } },
+    options: {
+      data: { display_name: displayName.trim().slice(0, 60) },
+      emailRedirectTo: window.location.origin,
+    },
   });
   if (error) throw error;
   return { needsEmailConfirmation: !data.session, user: data.user };
