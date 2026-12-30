@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? "";
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? "";
+const SUPABASE_URL = import.meta.env.VITE_NIKOCITY_SUPABASE_URL ?? "";
+const SUPABASE_ANON_KEY = import.meta.env.VITE_NIKOCITY_SUPABASE_PUBLISHABLE_KEY ?? "";
 
 type City = { id: string; name: string; motto?: string | null };
 type FeedItem = { id: string; content: string; status: string; actor_label?: string | null; citizen_id?: string | null; created_at?: string; received_at?: string };
@@ -97,7 +97,7 @@ export function NikoCityPage() {
     setBusy(false);
   }
 
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return <section className="page-head"><h1>Niko City connection</h1><p>Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Marlow's deployment environment to enable the authenticated bridge.</p></section>;
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return <section className="page-head"><h1>Niko City connection</h1><p>Set VITE_NIKOCITY_SUPABASE_URL and VITE_NIKOCITY_SUPABASE_PUBLISHABLE_KEY in Marlow's deployment environment to enable the authenticated bridge.</p></section>;
 
   return <section style={{ maxWidth: 760, margin: "0 auto", padding: "24px 18px" }}>
     <div className="page-head"><h1>Niko City</h1><p>Connect Marlow to your authenticated digital civilization.</p></div>
