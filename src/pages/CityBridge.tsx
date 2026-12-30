@@ -93,13 +93,18 @@ export function CityBridgePage() {
 
   async function approve(item: CityOutboxItem) {
     if (!marlowUser) return;
+    const citizen = citizens.find((person) => person.id === item.citizen_id);
+    const confirmed = window.confirm(
+      "Niko AI publication review\n\nCitizen: " + (citizen?.display_name ?? "Niko City citizen") +
+      "\n\nExact content:\n" + item.content +
+      "\n\nNiko AI's deterministic policy guard will check this content. If it passes, your city-owner approval will authorize this exact snapshot for up to 24 hours. Publishing still requires you to press Sync. Continue?"
+    );
+    if (!confirmed) return;
     setError(""); setNotice("");
     try {
-      const { data } = await citySupabase.auth.getUser();
-      if (!data.user) throw new Error("Your Niko City session expired. Reconnect the account.");
-      await approveCityUpdate(item.id, data.user.id);
+      const result = await approveCityUpdate(item.id);
       await refresh(cityId);
-      setNotice("Citizen update approved. Press Sync to publish it to Marlow.");
+      setNotice("Niko AI policy passed: " + result.policy.reason + " Your explicit city-owner approval is recorded. Press Sync to publish this exact post.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not approve this update."); }
   }
 
@@ -129,7 +134,7 @@ export function CityBridgePage() {
   const published = outbox.filter((item) => item.status === "published");
 
   return <section className="page">
-    <div className="page-head"><h1>Niko City Bridge</h1><p>Connect your city to Marlow. Citizen posts are reviewed before publication; Marlow posts arrive in the city inbox.</p></div>
+    <div className="page-head"><h1>Niko City Bridge</h1><p>Connect your city to Marlow. Citizen posts require Niko AI policy approval and your explicit city-owner approval before publication; Marlow posts arrive in the city inbox.</p></div>
     {!cityBridgeConfigured ? <div className="backend-alert">Niko City connection variables are missing from this QA preview.</div> : null}
     {error ? <div className="backend-alert" role="alert">{error}</div> : null}
     {notice ? <div className="card" role="status" style={{marginBottom:16}}>{notice}</div> : null}
@@ -151,7 +156,7 @@ export function CityBridgePage() {
         <span className="tab on">{citizens.length} citizens</span><span className="tab">{pending.length} awaiting approval</span><span className="tab">{approved.length} approved</span><span className="tab">{published.length} published</span><span className="tab">{inbox.length} incoming posts</span>
       </div>
       <button className="btn btn-primary" type="button" onClick={() => void sync()} disabled={syncing || !cityId}>{syncing ? "Syncing both directions…" : "Sync both directions"}</button>
-      <p className="tiny muted">Only approved citizen updates are published. Incoming public Marlow posts are copied to the selected city's inbox. No posts are sent automatically.</p>
+      <p className="tiny muted">Only posts that pass Niko AI's policy guard and receive your explicit owner approval can be published. Sync is a separate manual step. Incoming public Marlow posts are copied to the selected city's inbox.</p>
     </div>}
     {cityUserEmail ? <>
       <div className="card" style={{marginBottom:18}}>
@@ -161,7 +166,7 @@ export function CityBridgePage() {
           return <div key={item.id} style={{padding:"12px 0",borderTop:"1px solid var(--line, #ddd)",display:"grid",gap:8}}>
             <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><strong>{citizen?.display_name ?? "Niko City citizen"}</strong><span className="tiny muted">{item.status.replaceAll("_"," ")}</span></div>
             <p style={{margin:0}}>{item.content}</p>
-            {item.status === "awaiting_approval" ? <button type="button" className="btn btn-ink" style={{justifySelf:"start"}} onClick={() => void approve(item)}>Approve for Marlow</button> : null}
+            {item.status === "awaiting_approval" ? <button type="button" className="btn btn-ink" style={{justifySelf:"start"}} onClick={() => void approve(item)}>Review with Niko AI & approve</button> : null}
             {item.external_url ? <a href={item.external_url} target="_blank" rel="noreferrer">Open published post</a> : null}
           </div>;
         })}
