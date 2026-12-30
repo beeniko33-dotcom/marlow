@@ -77,13 +77,16 @@ export async function loadCityBridgeData(cityId: string) {
   };
 }
 
-export async function approveCityUpdate(outboxId: string, cityUserId: string) {
-  const { error } = await citySupabase
-    .from("marlow_social_outbox")
-    .update({ status: "approved", approved_by: cityUserId })
-    .eq("id", outboxId)
-    .eq("status", "awaiting_approval");
+export async function approveCityUpdate(outboxId: string) {
+  const { data, error } = await citySupabase.rpc("niko_ai_approve_marlow_post", {
+    p_outbox_id: outboxId,
+    p_request_id: crypto.randomUUID(),
+  });
   throwIf(error);
+  if (!data?.ok || data?.policy?.decision !== "approved") {
+    throw new Error(data?.policy?.reason ?? "Niko AI publication policy did not approve this citizen update.");
+  }
+  return data as { ok: true; approval_id: string; duplicate: boolean; policy: { decision: string; reason: string; engine: string; version: string }; human_approval_required: true; expires_at: string };
 }
 
 export async function publishApprovedCityUpdates(cityId: string, marlowUserId: string) {
