@@ -2,7 +2,20 @@
 
 A quiet social network for short notes — feed, profiles, follows, likes, replies, saves, explore, alerts, direct messages, and photo posts.
 
-Everything lives in your browser (`localStorage`). No backend required.
+Everything in the original Marlow feed remains browser-local. The optional Niko City bridge is a separate authenticated API connection.
+
+## Niko City bridge
+
+The `/niko-city` page connects to the Niko City API without sharing database access with Marlow.
+
+Configure these public build-time variables in the Marlow deployment:
+
+- `VITE_SUPABASE_URL`: the Niko City Supabase project URL.
+- `VITE_SUPABASE_ANON_KEY`: the Niko City publishable/anon key.
+
+The page uses the shared Niko City account for authentication and calls the authenticated `niko-integration-gateway` Edge Function. It can list the signed-in user's cities, send Marlow messages into a city's inbox, and read citizen outbox activity. Citizen posts remain approval-gated. No external Marlow publishing adapter is configured, so an approved outbox item is not automatically published to the public Marlow feed.
+
+Do not place service-role keys or provider secrets in Marlow's frontend environment.
 
 ## Features
 
@@ -15,6 +28,7 @@ Everything lives in your browser (`localStorage`). No backend required.
 - Saved notes
 - Direct messages with unread badges
 - Responsive layout (desktop shell + mobile dock)
+- Optional authenticated Niko City bridge
 
 ## Stack
 
@@ -23,6 +37,7 @@ Everything lives in your browser (`localStorage`). No backend required.
 - React Router
 - Zustand (persisted)
 - Lucide icons
+- Supabase Auth client for the optional Niko City API bridge
 
 ## Run locally
 
