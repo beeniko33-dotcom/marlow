@@ -673,3 +673,15 @@ img {
 .logout-button{width:100%;border:0;background:transparent;text-align:left;cursor:pointer}
 .logout-button:disabled{opacity:.6}
 .mobile-top button{border:0;background:transparent;color:inherit;padding:6px}
+
+
+/* Niko City bridge workspace */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:1rem;padding:1rem;margin:1rem 1.25rem}
+.card h2{margin:0;font-size:1.05rem;font-weight:600}
+.card p{line-height:1.55}
+.card label{display:grid;gap:7px;font-size:.88rem;font-weight:600}
+.card input,.card select{width:100%;min-height:44px;border:1px solid var(--border);border-radius:9px;padding:10px 12px;background:var(--bg);color:var(--fg);font:inherit}
+.card.auth-form{margin:1rem 1.25rem}
+.card.auth-form label{display:grid;gap:7px}
+.card.auth-form input{width:100%;min-height:46px;border:1px solid var(--border);border-radius:9px;padding:10px 12px;background:transparent;color:inherit;font:inherit}
+@media(max-width:720px){.card{margin:.75rem;padding:.9rem}}
