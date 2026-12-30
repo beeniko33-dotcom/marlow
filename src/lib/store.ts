@@ -5,7 +5,7 @@ export type Tone = "ink" | "copper" | "paper";
 export type Person = { id:string; name:string; handle:string; bio:string; role:string; city:string; monogram:string; tone:Tone; followerIds:string[]; followingIds:string[]; pendingFollowingIds:string[]; pendingFollowerIds:string[]; visibility:"public"|"private" };
 export type Plate = { kicker:string; line:string; place:string; tone:Tone };
 export type Comment = { id:string; authorId:string; text:string; createdAt:number };
-export type Note = { id:string; authorId:string; text:string; createdAt:number; image?:string; plate?:Plate; likedBy:string[]; repostedBy:string[]; savedBy:string[]; comments:Comment[] };
+export type Note = { id:string; authorId:string; text:string; createdAt:number; image?:string; plate?:Plate; sourceLabel?:string; likedBy:string[]; repostedBy:string[]; savedBy:string[]; comments:Comment[] };
 export type AlertKind = "like"|"reply"|"comment"|"follow"|"follow_request"|"repost"|"message";
 export type RoomAlert = { id:string; actorId:string; kind:AlertKind; noteId?:string; createdAt:number; read:boolean };
 export type DirectMessage = { id:string; fromId:string; text:string; createdAt:number };
@@ -26,13 +26,13 @@ export function alertSentence(kind:AlertKind,name:string){switch(kind){case"like
 export function personById(people:Person[],id:string){return people.find(p=>p.id===id)}
 const throwIf=(error:{message:string}|null)=>{if(error){useSocial.setState({error:error.message});throw new Error(error.message)}};
 function mapPerson(row:any,edges:any[]):Person{const name=row.display_name||"Marlow member";const tone=["ink","copper","paper"][String(row.user_id).charCodeAt(0)%3] as Tone;return{id:row.user_id,name,handle:row.handle,bio:row.bio??"",role:"",city:row.location??"",monogram:initials(name),tone,visibility:row.visibility==="private"?"private":"public",followerIds:edges.filter(e=>e.following_id===row.user_id&&e.status==="accepted").map(e=>e.follower_id),followingIds:edges.filter(e=>e.follower_id===row.user_id&&e.status==="accepted").map(e=>e.following_id),pendingFollowingIds:edges.filter(e=>e.follower_id===row.user_id&&e.status==="pending").map(e=>e.following_id),pendingFollowerIds:edges.filter(e=>e.following_id===row.user_id&&e.status==="pending").map(e=>e.follower_id)}}
-function mapNote(row:any,likes:any[],comments:any[],saves:any[],reposts:any[],image?:string):Note{return{id:row.id,authorId:row.author_id,text:row.body??"",createdAt:Date.parse(row.created_at),image,likedBy:likes.filter(x=>x.post_id===row.id).map(x=>x.user_id),repostedBy:reposts.filter(x=>x.post_id===row.id).map(x=>x.user_id),savedBy:saves.filter(x=>x.post_id===row.id).map(x=>x.user_id),comments:comments.filter(x=>x.post_id===row.id).map(x=>({id:x.id,authorId:x.author_id,text:x.body,createdAt:Date.parse(x.created_at)}))}}
+function mapNote(row:any,likes:any[],comments:any[],saves:any[],reposts:any[],image?:string):Note{return{id:row.id,authorId:row.author_id,text:row.body??"",createdAt:Date.parse(row.created_at),image,sourceLabel:row.source_kind==="nikocity_citizen"?`Niko City citizen · ${row.source_citizen_name??"Resident"}`:undefined,likedBy:likes.filter(x=>x.post_id===row.id).map(x=>x.user_id),repostedBy:reposts.filter(x=>x.post_id===row.id).map(x=>x.user_id),savedBy:saves.filter(x=>x.post_id===row.id).map(x=>x.user_id),comments:comments.filter(x=>x.post_id===row.id).map(x=>({id:x.id,authorId:x.author_id,text:x.body,createdAt:Date.parse(x.created_at)}))}}
 async function signedMedia(path:string|null){if(!path)return undefined;const {data,error}=await supabase.storage.from("marlow-media").createSignedUrl(path,3600);return error?undefined:data.signedUrl}
 async function fetchSocial(userId:string){
  const [p,f,n,l,c,s,r,a,m]=await Promise.all([
   supabase.from("profiles").select("user_id,handle,display_name,bio,location,visibility"),
   supabase.from("follows").select("follower_id,following_id,status").or(`follower_id.eq.${userId},following_id.eq.${userId}`),
-  supabase.from("posts").select("id,author_id,body,media_path,visibility,created_at").order("created_at",{ascending:false}).limit(100),
+  supabase.from("posts").select("id,author_id,body,media_path,visibility,created_at,source_kind,source_citizen_name").order("created_at",{ascending:false}).limit(100),
   supabase.from("post_likes").select("post_id,user_id"),
   supabase.from("comments").select("id,post_id,author_id,body,created_at").order("created_at"),
   supabase.from("saved_posts").select("post_id,user_id").eq("user_id",userId),
