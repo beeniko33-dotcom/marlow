@@ -10,8 +10,8 @@ The `/niko-city` page connects to the Niko City API without sharing database acc
 
 Configure these public build-time variables in the Marlow deployment:
 
-- `VITE_SUPABASE_URL`: the Niko City Supabase project URL.
-- `VITE_SUPABASE_ANON_KEY`: the Niko City publishable/anon key.
+- `VITE_NIKOCITY_SUPABASE_URL`: the Niko City Supabase project URL.
+- `VITE_NIKOCITY_SUPABASE_PUBLISHABLE_KEY`: the Niko City publishable/anon key.
 
 The page uses the shared Niko City account for authentication and calls the authenticated `niko-integration-gateway` Edge Function. It can list the signed-in user's cities, send Marlow messages into a city's inbox, and read citizen outbox activity. Citizen posts remain approval-gated. No external Marlow publishing adapter is configured, so an approved outbox item is not automatically published to the public Marlow feed.
 
