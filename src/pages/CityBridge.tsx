@@ -3,6 +3,7 @@ import { useAuth } from "../lib/auth";
 import {
   approveCityUpdate,
   cityBridgeConfigured,
+  citySupabase,
   connectCityAccount,
   disconnectCityAccount,
   importMarlowPosts,
@@ -94,7 +95,7 @@ export function CityBridgePage() {
     if (!marlowUser) return;
     setError(""); setNotice("");
     try {
-      const { data } = await (await import("../lib/cityBridge")).citySupabase.auth.getUser();
+      const { data } = await citySupabase.auth.getUser();
       if (!data.user) throw new Error("Your Niko City session expired. Reconnect the account.");
       await approveCityUpdate(item.id, data.user.id);
       await refresh(cityId);
@@ -132,7 +133,7 @@ export function CityBridgePage() {
     {!cityBridgeConfigured ? <div className="backend-alert">Niko City connection variables are missing from this QA preview.</div> : null}
     {error ? <div className="backend-alert" role="alert">{error}</div> : null}
     {notice ? <div className="card" role="status" style={{marginBottom:16}}>{notice}</div> : null}
-    {!cityUserEmail ? <form className="card" onSubmit={(event) => void connect(event)} style={{display:"grid",gap:12,maxWidth:520}}>
+    {!cityUserEmail ? <form className="card auth-form" onSubmit={(event) => void connect(event)} style={{display:"grid",gap:12,maxWidth:520}}>
       <h2>Connect Niko City</h2>
       <p className="tiny muted">Sign in to your separate Niko City Supabase account. Use the same verified email as your Marlow account. Your password is sent directly to Niko City Auth and is not stored by Marlow.</p>
       <label>Email<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
