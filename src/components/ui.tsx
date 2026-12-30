@@ -36,6 +36,7 @@ export function PostCard({note}:{note:Note}) {
     <Link to={`/u/${author.handle}`} style={{fontWeight:500}}>{author.name}</Link><span className="tiny muted">@{author.handle}</span><span className="tiny muted">·</span><RelativeTime ts={note.createdAt}/>
     {author.id===me.id?<button type="button" className="tiny muted" style={{marginLeft:"auto"}} onClick={()=>void removeNote(note.id).catch(()=>undefined)}>Remove</button>:null}
    </div>
+   {note.sourceLabel?<p className="tiny muted" style={{margin:".35rem 0 0"}}>{note.sourceLabel}</p>:null}
    {note.text?<p style={{margin:".35rem 0 0"}}>{note.text}</p>:null}
    {note.image?<img className="photo" src={note.image} alt={note.text?"":"Photo"}/>:note.plate?<PlateCard plate={note.plate}/>:null}
    <div className="note-actions">
