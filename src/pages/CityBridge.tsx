@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../lib/auth";
 import {
   approveCityUpdate,
@@ -64,7 +64,7 @@ export function CityBridgePage() {
     return () => { active = false; };
   }, [marlowUser?.email]);
 
-  async function connect(event: React.FormEvent) {
+  async function connect(event: FormEvent) {
     event.preventDefault();
     setConnecting(true); setError(""); setNotice("");
     try {
