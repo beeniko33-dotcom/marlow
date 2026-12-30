@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? "";
@@ -75,7 +76,7 @@ export function NikoCityPage() {
   useEffect(() => { if (session) void loadCities(); else { setCities([]); setCityId(""); setOutbox([]); setInbox([]); } }, [session]);
   useEffect(() => { if (cityId && session) void loadFeed(); }, [cityId, session]);
 
-  async function signIn(e: React.FormEvent) {
+  async function signIn(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
     setBusy(true); setError("");
