@@ -3,7 +3,6 @@ import { useAuth } from "../lib/auth";
 import {
   approveCityUpdate,
   cityBridgeConfigured,
-  citySupabase,
   connectCityAccount,
   disconnectCityAccount,
   importMarlowPosts,
