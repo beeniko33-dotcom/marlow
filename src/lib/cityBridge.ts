@@ -95,6 +95,12 @@ export async function publishApprovedCityUpdates(cityId: string, marlowUserId: s
     .order("created_at", { ascending: true })
     .limit(50);
   throwIf(error);
+  const citizenIds = [...new Set((rows ?? []).map((row) => row.citizen_id).filter(Boolean))] as string[];
+  const { data: cityCitizens, error: citizenError } = citizenIds.length
+    ? await citySupabase.from("citizens").select("id,display_name").in("id", citizenIds)
+    : { data: [], error: null };
+  throwIf(citizenError);
+  const citizenNames = new Map((cityCitizens ?? []).map((citizen) => [citizen.id, citizen.display_name]));
   let published = 0;
   for (const row of rows ?? []) {
     if (!row.source_action_id) continue;
@@ -119,6 +125,7 @@ export async function publishApprovedCityUpdates(cityId: string, marlowUserId: s
           source_kind: "nikocity_citizen",
           source_city_id: cityId,
           source_citizen_id: row.citizen_id,
+          source_citizen_name: row.citizen_id ? citizenNames.get(row.citizen_id) ?? "Niko City resident" : "Niko City resident",
           source_event_id: row.source_action_id,
         })
         .select("id")
