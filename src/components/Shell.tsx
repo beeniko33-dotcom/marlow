@@ -1,4 +1,4 @@
-import { Bell, Bookmark, CircleUser, Compass, Feather, Home, LogOut, Mail } from "lucide-react";
+import { Bell, Bookmark, Building2, CircleUser, Compass, Feather, Home, LogOut, Mail } from "lucide-react";
 import { ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { signOut } from "../lib/auth";
@@ -27,7 +27,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const unreadMail = useSocial((s) => s.threads.filter((t) => t.unread > 0).length);
   if (!me) return null;
   const path = location.pathname;
-  const home = path === "/", explore = path.startsWith("/explore"), messages = path.startsWith("/messages"), alerts = path.startsWith("/alerts"), saved = path.startsWith("/saved"), you = path.startsWith(`/u/${me.handle}`);
+  const home = path === "/", explore = path.startsWith("/explore"), messages = path.startsWith("/messages"), alerts = path.startsWith("/alerts"), saved = path.startsWith("/saved"), city = path.startsWith("/city"), you = path.startsWith(`/u/${me.handle}`);
   const item = (on: boolean) => `nav-item ${on ? "on" : ""}`;
   async function logout() { setSigningOut(true); try { await signOut(); } finally { setSigningOut(false); } }
   return <div className="app-shell">
@@ -39,6 +39,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Link to="/messages" className={item(messages)}><Mail size={20}/> Messages{unreadMail>0?<span className="badge">{unreadMail}</span>:null}</Link>
         <Link to="/alerts" className={item(alerts)}><Bell size={20}/> Alerts{unreadAlerts>0?<span className="badge">{unreadAlerts}</span>:null}</Link>
         <Link to="/saved" className={item(saved)}><Bookmark size={20}/> Saved</Link>
+        <Link to="/city" className={item(city)}><Building2 size={20}/> Niko City</Link>
       </nav>
       <Link to="/" className="btn btn-primary" style={{marginTop:12}}><Feather size={16}/> Write a note</Link>
       <Link to={`/u/${me.handle}`} className={item(you)} style={{marginTop:"auto"}}>
@@ -54,7 +55,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <nav className="dock" aria-label="Primary">
       <Link to="/" className={home?"on":""}><Home size={20}/>Home</Link><Link to="/explore" className={explore?"on":""}><Compass size={20}/>Explore</Link>
       <Link to="/messages" className={messages?"on":""}><Mail size={20}/>{unreadMail>0?<span className="dot"/>:null}Messages</Link>
-      <Link to="/saved" className={saved?"on":""}><Bookmark size={20}/>Saved</Link><Link to={`/u/${me.handle}`} className={you?"on":""}><CircleUser size={20}/>You</Link>
+      <Link to="/saved" className={saved?"on":""}><Bookmark size={20}/>Saved</Link><Link to="/city" className={city?"on":""}><Building2 size={20}/>City</Link><Link to={`/u/${me.handle}`} className={you?"on":""}><CircleUser size={20}/>You</Link>
     </nav>
   </div>;
 }
