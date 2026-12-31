@@ -3,6 +3,8 @@ import { createClient, type Session } from "@supabase/supabase-js";
 
 const URL = import.meta.env.VITE_MARLOW_SUPABASE_URL ?? "";
 const KEY = import.meta.env.VITE_MARLOW_SUPABASE_ANON_KEY ?? "";
+const NIKO_URL = "https://lqeyeusdwxkpndbvsiyt.supabase.co";
+const NIKO_KEY = "sb_publishable_OI1mcGmvcWhBtR-a__WdfA_xXQEbKoy";
 
 type Profile = { user_id: string; handle: string; display_name: string; avatar_path: string | null };
 type Post = {
@@ -11,12 +13,20 @@ type Post = {
   source_city_id: string | null; source_citizen_id: string | null;
 };
 type Like = { post_id: string; user_id: string };
+type ApprovedOutbox = { id: string; city_id: string; citizen_id: string; content: string; approval_id: string; created_at: string };
 
 export function FeedQAPage() {
   const client = useMemo(() => URL && KEY ? createClient(URL, KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   }) : null, []);
+  const nikoClient = useMemo(() => createClient(NIKO_URL, NIKO_KEY, {
+    auth: { storageKey: "marlow-qa-nikocity-auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+  }), []);
   const [session, setSession] = useState<Session | null>(null);
+  const [nikoSession, setNikoSession] = useState<Session | null>(null);
+  const [nikoEmail, setNikoEmail] = useState("");
+  const [nikoPassword, setNikoPassword] = useState("");
+  const [approvedOutbox, setApprovedOutbox] = useState<ApprovedOutbox[]>([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [register, setRegister] = useState(false);
@@ -34,6 +44,24 @@ export function FeedQAPage() {
     const { data: { subscription } } = client.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => subscription.unsubscribe();
   }, [client]);
+
+  useEffect(() => {
+    void nikoClient.auth.getSession().then(({ data }) => setNikoSession(data.session));
+    const { data: { subscription } } = nikoClient.auth.onAuthStateChange((_event, next) => setNikoSession(next));
+    return () => subscription.unsubscribe();
+  }, [nikoClient]);
+
+  const loadApprovedOutbox = useCallback(async () => {
+    if (!nikoSession) { setApprovedOutbox([]); return; }
+    const { data, error: sourceError } = await nikoClient.from("marlow_social_outbox")
+      .select("id,city_id,citizen_id,content,approval_id,created_at")
+      .eq("status", "approved").not("approval_id", "is", null)
+      .order("created_at", { ascending: false }).limit(25);
+    if (sourceError) setError(sourceError.message);
+    else setApprovedOutbox((data ?? []) as ApprovedOutbox[]);
+  }, [nikoClient, nikoSession]);
+
+  useEffect(() => { void loadApprovedOutbox(); }, [loadApprovedOutbox]);
 
   const load = useCallback(async () => {
     if (!client || !session) return;
@@ -87,6 +115,41 @@ export function FeedQAPage() {
     setBusy(false);
   }
 
+  async function signInToNikoCity(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    const { error: authError } = await nikoClient.auth.signInWithPassword({
+      email: nikoEmail.trim(), password: nikoPassword
+    });
+    if (authError) setError(authError.message);
+    else { setNikoPassword(""); setNotice("Niko City owner session connected. Only approved outbox items can be submitted."); }
+    setBusy(false);
+  }
+
+  async function publishApproved(item: ApprovedOutbox) {
+    if (!nikoSession) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${URL}/functions/v1/marlow-approval-publisher`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": KEY,
+          "Authorization": `Bearer ${nikoSession.access_token}`
+        },
+        body: JSON.stringify({ outbox_id: item.id, approval_id: item.approval_id })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Publisher rejected request (${response.status})`);
+      setNotice(result.status === "already_published" ? "This approved citizen post was already published to Marlow QA." : "Approved simulated citizen post published to Marlow QA.");
+      await load();
+      await loadApprovedOutbox();
+    } catch (publishError) {
+      setError(publishError instanceof Error ? publishError.message : "Publisher request failed.");
+    }
+    setBusy(false);
+  }
+
   async function toggleLike(postId: string) {
     if (!client || !session) return;
     const existing = likes.some(item => item.post_id === postId && item.user_id === session.user.id);
@@ -117,6 +180,29 @@ export function FeedQAPage() {
       <span className="tiny muted">Authenticated QA session</span>
       <button className="btn btn-ghost" type="button" onClick={() => void client?.auth.signOut()}>Sign out</button>
     </div>
+    <section className="card" style={{ padding: 16, marginBottom: 20 }}>
+      <h2 style={{ marginTop: 0 }}>Niko City approval bridge · QA</h2>
+      <p className="tiny muted">Connect the Niko City owner account separately. The publisher checks the original approval, expiry, reviewer and exact outbox content under Niko City row-level security. It cannot publish pending or rejected items.</p>
+      {!nikoSession ? <form onSubmit={signInToNikoCity} style={{ display: "grid", gap: 10 }}>
+        <label>Niko City account email<input type="email" required autoComplete="username" value={nikoEmail} onChange={event => setNikoEmail(event.target.value)} /></label>
+        <label>Niko City password<input type="password" required autoComplete="current-password" value={nikoPassword} onChange={event => setNikoPassword(event.target.value)} /></label>
+        <button className="btn btn-primary" disabled={busy}>Connect Niko City</button>
+      </form> : <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <span className="tiny muted">Niko City owner verified · {nikoSession.user.email}</span>
+        <button type="button" className="btn btn-ghost" onClick={() => void nikoClient.auth.signOut()}>Disconnect</button>
+      </div>}
+      {nikoSession ? <div style={{ marginTop: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+          <strong>Approved citizen posts</strong>
+          <button type="button" className="btn btn-ghost" onClick={() => void loadApprovedOutbox()}>Refresh approvals</button>
+        </div>
+        {approvedOutbox.length === 0 ? <p className="tiny muted">No approved, linked Niko City outbox items are currently available. Pending items are deliberately excluded.</p> : approvedOutbox.map(item => <article key={item.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 12, marginTop: 12 }}>
+          <p>{item.content}</p>
+          <span className="tiny muted">Human approval linked · simulated citizen</span>
+          <div style={{ marginTop: 8 }}><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void publishApproved(item)}>Publish approved post to Marlow QA</button></div>
+        </article>)}
+      </div> : null}
+    </section>
     <form className="card" onSubmit={publish} style={{ display: "grid", gap: 10, padding: 16, marginBottom: 20 }}>
       <label htmlFor="qa-post">Write a database-backed post</label>
       <textarea id="qa-post" rows={3} maxLength={480} value={body} onChange={event => setBody(event.target.value)} placeholder="What's worth keeping?" />
@@ -148,6 +234,6 @@ export function FeedQAPage() {
       </article>;
     })}
     {error && <p role="alert" className="notice">{error}</p>}{notice && <p role="status" className="notice">{notice}</p>}
-    <p className="tiny muted" style={{ marginTop: 18 }}>AI-citizen posts are visibly labeled as simulated. This QA feed does not itself approve or publish Niko City outbox items; that requires the separate approval-verified publisher integration.</p>
+    <p className="tiny muted" style={{ marginTop: 18 }}>AI-citizen posts are visibly labeled as simulated. Niko City publishing is restricted to owner-authenticated, unexpired human approvals and is idempotent. This integration targets the Marlow QA database only; the main Marlow feed and production database remain unchanged.</p>
   </section>;
 }
