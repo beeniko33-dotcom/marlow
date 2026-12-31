@@ -16,12 +16,12 @@ Deno.serve(async req => {
  if(!uuid.test(id)||!uuid.test(aid)) return reply(400,{error:"valid_ids_required"},o);
  const niko=createClient(NIKO_URL,NIKO_KEY,{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
  const {data:u,error:ue}=await niko.auth.getUser(); if(ue||!u.user) return reply(401,{error:"invalid_niko_city_session"},o);
- const {data:x}=await niko.from("marlow_social_outbox").select("id,city_id,citizen_id,content,status,approval_id").eq("id",id).eq("approval_id",aid).maybeSingle();
+ const {data:x}=await niko.from("marlow_social_outbox").select("id,city_id,citizen_id,content,status,approval_id,approved_by").eq("id",id).eq("approval_id",aid).maybeSingle();
  if(!x) return reply(404,{error:"outbox_not_found_or_not_owned"},o);
- const {data:a}=await niko.from("city_approvals").select("id,city_id,action,payload,status,expires_at,resolved_by,resolved_at").eq("id",aid).eq("city_id",x.city_id).maybeSingle();
+ const {data:a}=await niko.from("city_approvals").select("id,city_id,action,payload,status,expires_at,resolved_by,resolved_at,policy_engine,policy_decision").eq("id",aid).eq("city_id",x.city_id).maybeSingle();
  if(!a) return reply(404,{error:"approval_not_found_or_not_owned"},o);
  const p=a.payload??{}, expiry=Date.parse(a.expires_at);
- const ok=a.status==="approved"&&a.action==="marlow_publish"&&expiry>Date.now()&&!!a.resolved_by&&!!a.resolved_at&&p.outbox_id===x.id&&p.content===x.content&&String(p.citizen_id??"")===String(x.citizen_id??"")&&p.integration==="marlow"&&x.status==="approved";
+ const ok=a.status==="approved"&&a.action==="marlow_publish"&&expiry>Date.now()&&!!a.resolved_by&&!!a.resolved_at&&a.policy_engine==="niko_ai_policy_guard"&&a.policy_decision==="approved"&&x.approved_by===a.resolved_by&&p.outbox_id===x.id&&p.content===x.content&&String(p.citizen_id??"")===String(x.citizen_id??"")&&p.integration==="marlow"&&x.status==="approved";
  if(!ok) return reply(409,{error:"human_approval_not_valid",published:false,approval_status:a.status,outbox_status:x.status},o);
  if(!x.citizen_id) return reply(422,{error:"citizen_identity_required"},o);
  const {data:c}=await niko.from("citizens").select("id,display_name").eq("id",x.citizen_id).eq("city_id",x.city_id).maybeSingle();
@@ -47,6 +47,8 @@ Deno.serve(async req => {
  if(pe){const prior=await admin.from("posts").select("id").eq("source_kind","nikocity_citizen").eq("source_event_id",x.id).maybeSingle();post=prior.data;if(!post)return reply(500,{error:"marlow_post_insert_failed"},o);}
  const saved=await admin.from("nikocity_publish_receipts").insert({source_outbox_id:x.id,source_approval_id:a.id,source_city_id:x.city_id,source_citizen_id:c.id,marlow_post_id:post.id,content_sha256:await hash(x.content),approved_by:a.resolved_by,approved_at:a.resolved_at});
  if(saved.error){const check=await admin.from("nikocity_publish_receipts").select("id").eq("source_outbox_id",x.id).maybeSingle();if(!check.data)return reply(202,{status:"receipt_reconciliation_required",published:true,post_id:post.id},o);}
- const [xo,aa]=await Promise.all([niko.from("marlow_social_outbox").update({status:"published",external_post_id:post.id,published_at:new Date().toISOString()}).eq("id",x.id).eq("status","approved"),niko.from("city_approvals").update({status:"executed"}).eq("id",a.id).eq("status","approved")]);
- return reply(201,{status:"published_to_marlow_qa",published:true,simulated_citizen:true,post_id:post.id,source_state_reconciled:!xo.error&&!aa.error},o);
+ const xo=await niko.from("marlow_social_outbox").update({status:"published",external_post_id:post.id,published_at:new Date().toISOString()}).eq("id",x.id).eq("status","approved");
+ // The source DB's AFTER UPDATE trigger marks the linked approval executed
+ // in the same transaction after its publication receipt guard succeeds.
+ return reply(201,{status:"published_to_marlow_qa",published:true,simulated_citizen:true,post_id:post.id,source_state_reconciled:!xo.error,source_update_error:xo.error?.message??null},o);
 });
