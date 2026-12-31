@@ -8,6 +8,7 @@ import { MessagesPage } from "./pages/Messages";
 import { ThreadPage } from "./pages/Thread";
 import { ProfilePage } from "./pages/Profile";
 import { NikoCityPage } from "./pages/NikoCity";
+import { FeedQAPage } from "./pages/FeedQA";
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="/messages/:handle" element={<ThreadPage />} />
         <Route path="/u/:handle" element={<ProfilePage />} />
         <Route path="/niko-city" element={<NikoCityPage />} />
+        <Route path="/feed-qa" element={<FeedQAPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Shell>
