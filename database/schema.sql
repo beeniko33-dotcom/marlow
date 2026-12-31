@@ -434,13 +434,13 @@ create policy "Marlow members read messages" on public.messages
 for select to authenticated
 using (exists (
   select 1 from public.conversation_members cm
-  where cm.conversation_id = conversation_id and cm.user_id = (select auth.uid())
+  where cm.conversation_id = messages.conversation_id and cm.user_id = (select auth.uid())
 ));
 create policy "Marlow members send messages" on public.messages
 for insert to authenticated
 with check (
   sender_id = (select auth.uid())
-  and exists (select 1 from public.conversation_members cm where cm.conversation_id = conversation_id and cm.user_id = (select auth.uid()))
+  and exists (select 1 from public.conversation_members cm where cm.conversation_id = messages.conversation_id and cm.user_id = (select auth.uid()))
 );
 create policy "Marlow senders delete own messages" on public.messages
 for delete to authenticated using (sender_id = (select auth.uid()));
