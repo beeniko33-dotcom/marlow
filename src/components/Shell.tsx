@@ -1,4 +1,4 @@
-import { Bell, Bookmark, Building2, CircleUser, Compass, Feather, Home, Mail } from "lucide-react";
+import { Bell, Bookmark, Building2, CircleUser, Compass, Database, Feather, Home, Mail } from "lucide-react";
 import { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useMe, useSocial } from "../lib/store";
@@ -41,6 +41,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const alerts = path.startsWith("/alerts");
   const saved = path.startsWith("/saved");
   const nikoCity = path.startsWith("/niko-city");
+  const feedQA = path.startsWith("/feed-qa");
   const you = path.startsWith(`/u/${me?.handle}`);
   if (!me) return null;
   const item = (on: boolean) => `nav-item ${on ? "on" : ""}`;
@@ -55,6 +56,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link to="/alerts" className={item(alerts)}><Bell size={20} /> Alerts{unreadAlerts > 0 ? <span className={'badge'}>{unreadAlerts}</span> : null}</Link>
           <Link to="/saved" className={item(saved)}><Bookmark size={20} /> Saved</Link>
           <Link to="/niko-city" className={item(nikoCity)}><Building2 size={20} /> Niko City</Link>
+          <Link to="/feed-qa" className={item(feedQA)}><Database size={20} /> QA Feed</Link>
         </nav>
         <Link to="/" className="btn btn-primary" style={{ marginTop: 12 }}><Feather size={16} /> Write a note</Link>
         <Link to={`/u/${me.handle}`} className={item(you)} style={{ marginTop: "auto" }}>
@@ -79,6 +81,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Link to="/messages" className={messages ? "on" : ""}><Mail size={20} />{unreadMail > 0 ? <span className="dot" /> : null}Messages</Link>
         <Link to="/saved" className={saved ? "on" : ""}><Bookmark size={20} />Saved</Link>
         <Link to="/niko-city" className={nikoCity ? "on" : ""}><Building2 size={20} />Niko City</Link>
+        <Link to="/feed-qa" className={feedQA ? "on" : ""}><Database size={20} />QA Feed</Link>
         <Link to={`/u/${me.handle}`} className={you ? "on" : ""}><CircleUser size={20} />You</Link>
       </nav>
     </div>
