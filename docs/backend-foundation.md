@@ -27,6 +27,12 @@ Before applying:
 5. Create a private media bucket with policies that preserve post visibility; then wire signed URLs.
 6. Connect the React app with a publishable key only.
 
+## Follow-request integrity review
+
+The follow-request update policy is intentionally narrow: only the recipient can respond to a pending request, and the response must end in `accepted` or `rejected`. A database trigger makes `follower_id` and `following_id` immutable and prevents changing a completed request. This closes a row-reassignment path that a broad recipient-side UPDATE policy would otherwise permit.
+
+This is a source-baseline hardening change only. It has not been applied to the live Marlow Supabase project. A pgTAP regression script is included at `database/tests/follow-request-rls.sql`. It covers: recipient accepts/rejects a pending request; sender and unrelated user cannot update; recipient cannot change either participant ID; completed request cannot be reopened; and sender can unfollow. The script is not yet wired to a Supabase CLI test configuration and has not been executed. Before rollout, run it against a disposable local Supabase stack, run `supabase test db` and the Security Advisor, and only then prepare a migration.
+
 ## Remaining implementation phases
 
 1. Auth/session screens and route guards.

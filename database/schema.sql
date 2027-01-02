@@ -357,10 +357,49 @@ with check (
     or exists (select 1 from public.profiles p where p.user_id = following_id and p.visibility = 'public')
   )
 );
+-- Follow relationship endpoints are immutable. Only the recipient may accept or
+-- reject a pending request; a user cannot rewrite who follows whom or reopen a
+-- completed relationship by updating the row directly.
+create or replace function private.marlow_guard_follow_update()
+returns trigger
+language plpgsql
+security invoker
+set search_path = pg_catalog, auth
+as $
+begin
+  if new.follower_id is distinct from old.follower_id
+     or new.following_id is distinct from old.following_id then
+    raise exception 'Follow participants cannot be changed'
+      using errcode = '42501';
+  end if;
+
+  if auth.uid() is null or auth.uid() <> old.following_id then
+    raise exception 'Only the follow recipient can respond to a request'
+      using errcode = '42501';
+  end if;
+
+  if old.status <> 'pending' or new.status not in ('accepted', 'rejected') then
+    raise exception 'Only pending follow requests can be accepted or rejected'
+      using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$;
+revoke all on function private.marlow_guard_follow_update() from public, anon, authenticated;
+
+drop trigger if exists marlow_guard_follow_update on public.follows;
+create trigger marlow_guard_follow_update
+before update on public.follows
+for each row execute function private.marlow_guard_follow_update();
+
 create policy "Marlow target accepts follow requests" on public.follows
 for update to authenticated
-using (following_id = (select auth.uid()))
-with check (following_id = (select auth.uid()));
+using (following_id = (select auth.uid()) and status = 'pending')
+with check (
+  following_id = (select auth.uid())
+  and status in ('accepted', 'rejected')
+);
 create policy "Marlow participants unfollow" on public.follows
 for delete to authenticated
 using ((select auth.uid()) = follower_id or (select auth.uid()) = following_id);
